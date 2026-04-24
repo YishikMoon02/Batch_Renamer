@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batch Renamer</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f4f0; --surface: #ffffff; --surface2: #eeecea; --surface3: #e6e4e0;
+  --border: rgba(0,0,0,0.09); --border-md: rgba(0,0,0,0.16); --border-strong: rgba(0,0,0,0.28);
+  --text: #1c1c1a; --text-muted: #6a6a65; --text-faint: #9e9e99;
+  --green-bg: #eaf3de; --green-text: #3b6d11; --green-dot: #639922;
+  --blue-bg: #e6f1fb; --blue-text: #185fa5; --blue-border: #378add;
+  --red-bg: #fcebeb; --red-text: #a32d2d;
+  --radius: 10px; --radius-sm: 7px;
+  --mono: 'SF Mono','Fira Code','Consolas',monospace;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  background: var(--bg); color: var(--text);
+  height: 100vh; display: flex; flex-direction: column;
+  overflow: hidden; -webkit-font-smoothing: antialiased;
+}
+.titlebar {
+  -webkit-app-region: drag; height: 40px; background: var(--bg);
+  flex-shrink: 0; display: flex; align-items: center;
+  padding: 0 80px 0 1.5rem; gap: 10px;
+}
+.titlebar-title { font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: -0.01em; }
+.mode-badge {
+  font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px;
+  background: var(--green-bg); color: var(--green-text);
+  display: flex; align-items: center; gap: 5px; -webkit-app-region: no-drag;
+}
+.mode-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--green-dot); display:block; }
+
+.layout { flex:1; display:grid; grid-template-columns:1fr 320px; overflow:hidden; }
+
+.left { overflow-y:auto; padding:0 12px 2rem 1.5rem; }
+.right { border-left:0.5px solid var(--border); overflow-y:auto; padding:0 1.25rem 2rem; background:var(--surface); }
+
+.dropzone {
+  border:1.5px dashed var(--border-md); border-radius:var(--radius);
+  padding:2rem 1.5rem; text-align:center; cursor:pointer;
+  transition:border-color 0.15s, background 0.15s; margin-bottom:10px; margin-top:0;
+}
+.dropzone:hover, .dropzone.over { border-color:var(--blue-border); background:var(--blue-bg); }
+.dz-icon { font-size:28px; margin-bottom:8px; }
+.dz-text { font-size:13px; font-weight:500; color:var(--text-muted); margin-bottom:3px; }
+.dz-sub { font-size:11px; color:var(--text-faint); }
+
+.summary {
+  display:none; align-items:center; justify-content:space-between;
+  margin-bottom:8px;
+}
+.summary-count { font-size:12px; color:var(--text-muted); }
+
+.file-list { display:flex; flex-direction:column; gap:5px; }
+.file-item {
+  display:grid; grid-template-columns:18px 1fr auto auto;
+  align-items:center; gap:10px;
+  background:var(--surface); border:0.5px solid var(--border);
+  border-radius:var(--radius-sm); padding:9px 12px;
+}
+.file-item.done { border-color:var(--green-dot); background:var(--green-bg); }
+.file-item.error { border-color:var(--red-text); background:var(--red-bg); }
+.file-idx { font-size:11px; color:var(--text-faint); text-align:right; }
+.file-names { min-width:0; }
+.file-old { font-family:var(--mono); font-size:11px; color:var(--text-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.file-new { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.file-item.done .file-new { color:var(--green-text); }
+.file-item.error .file-new { color:var(--red-text); }
+.h-badge { font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:var(--blue-bg); color:var(--blue-text); white-space:nowrap; flex-shrink:0; }
+.file-item.done .h-badge { background:rgba(99,153,34,0.15); color:var(--green-text); }
+.file-del { font-size:15px; color:var(--text-faint); cursor:pointer; background:none; border:none; padding:0 2px; line-height:1; }
+.file-del:hover { color:var(--text); }
+
+.rt { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-faint); margin:1.1rem 0 8px; }
+.rt:first-child { margin-top:0.75rem; }
+.date-big { font-family:var(--mono); font-size:20px; font-weight:700; letter-spacing:0.03em; margin-bottom:1px; }
+.date-sub { font-size:11px; color:var(--text-faint); margin-bottom:0.5rem; }
+
+.field { margin-bottom:7px; }
+.field label { display:block; font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px; }
+input[type="text"], select {
+  width:100%; padding:7px 10px; font-size:13px; font-family:inherit;
+  background:var(--surface2); border:0.5px solid var(--border); border-radius:var(--radius-sm);
+  color:var(--text); outline:none; transition:border-color 0.12s, background 0.12s;
+}
+input[type="text"]:focus, select:focus { border-color:var(--border-strong); background:var(--surface); }
+input[type="text"]::placeholder { color:var(--text-faint); }
+
+.schema-wrap { display:flex; gap:6px; }
+.schema-input { flex:1; font-family:var(--mono); font-size:11px; }
+.tags-row { display:flex; flex-wrap:wrap; gap:4px; margin-top:7px; }
+.tag { font-size:10px; padding:2px 7px; border-radius:4px; background:var(--surface2); border:0.5px solid var(--border); color:var(--text-muted); cursor:pointer; font-family:var(--mono); user-select:none; }
+.tag:hover { background:var(--surface3); color:var(--text); }
+
+.hook-tabs { display:flex; gap:5px; margin-bottom:8px; }
+.htab { font-size:11px; padding:4px 11px; border-radius:20px; border:0.5px solid var(--border-md); background:transparent; color:var(--text-muted); cursor:pointer; font-family:inherit; transition:all 0.12s; }
+.htab.active { background:var(--surface3); border-color:var(--border-strong); color:var(--text); font-weight:500; }
+
+.hook-cards { display:flex; flex-direction:column; gap:5px; }
+.hook-card { background:var(--surface2); border:0.5px solid var(--border); border-radius:var(--radius-sm); padding:8px 10px; cursor:pointer; display:flex; align-items:center; gap:8px; }
+.hook-card:hover { border-color:var(--border-md); }
+.hook-card.selected { border:1.5px solid var(--blue-border); background:var(--blue-bg); }
+.hook-num { font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:var(--blue-bg); color:var(--blue-text); flex-shrink:0; }
+.hook-card.selected .hook-num { background:rgba(255,255,255,0.7); }
+.hook-name-input { font-size:12px; font-weight:500; flex:1; padding:0; background:transparent; border:none; border-bottom:1px solid transparent; border-radius:0; color:var(--text); outline:none; font-family:inherit; }
+.hook-name-input:focus { border-bottom-color:var(--blue-border); }
+
+.btn { font-size:12px; padding:7px 14px; border-radius:var(--radius-sm); border:0.5px solid var(--border-md); background:var(--surface); color:var(--text); cursor:pointer; font-family:inherit; font-weight:500; transition:background 0.1s; white-space:nowrap; }
+.btn:hover { background:var(--surface3); border-color:var(--border-strong); }
+.btn:active { transform:scale(0.98); }
+.btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); width:100%; padding:10px; font-size:13px; margin-top:1.25rem; }
+.btn.primary:hover { background:#333; }
+.btn.primary:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+.btn.sm { padding:5px 10px; font-size:11px; }
+.btn.danger { color:var(--red-text); border-color:rgba(163,45,45,0.3); }
+.btn.danger:hover { background:var(--red-bg); }
+
+.toast { position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%) translateY(8px); background:var(--text); color:var(--bg); font-size:12px; font-weight:500; padding:8px 18px; border-radius:20px; opacity:0; transition:opacity 0.2s, transform 0.2s; pointer-events:none; z-index:999; }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <span class="titlebar-title">Batch Renamer</span>
+  <span class="mode-badge">Video</span>
+</div>
+
+<div class="layout">
+
+  <div class="left">
+    <div class="dropzone" id="dropzone" onclick="triggerPicker()">
+      <div class="dz-icon">🎬</div>
+      <div class="dz-text">Videos hier reinziehen</div>
+      <div class="dz-sub">.mp4 · .mov — oder klicken zum Auswählen</div>
+    </div>
+    <input type="file" id="filePicker" multiple accept=".mp4,.mov,video/*" style="display:none" onchange="onPick(event)">
+
+    <div class="summary" id="summary">
+      <span class="summary-count" id="summaryText"></span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn sm danger" onclick="clearAll()">Alle entfernen</button>
+      </div>
+    </div>
+
+    <div class="file-list" id="fileList"></div>
+  </div>
+
+  <div class="right">
+    <div class="rt">Datum</div>
+    <div class="date-big" id="dateBig">–</div>
+    <div class="date-sub" id="dateSub">–</div>
+
+    <div class="rt">Felder</div>
+    <div class="field"><label>Creator ID</label><input type="text" id="f_cid" placeholder="CRD19" oninput="regen()"></div>
+    <div class="field"><label>Produkt</label><input type="text" id="f_product" placeholder="StepIn30Woman" oninput="regen()"></div>
+    <div class="field"><label>Creator Name</label><input type="text" id="f_creator" placeholder="LauraLange" oninput="regen()"></div>
+    <div class="field">
+      <label>Content-Typ</label>
+      <select id="f_type" onchange="regen()">
+        <option>UGC</option><option>Branded</option><option>Organic</option><option>Paid</option>
+      </select>
+    </div>
+    <div class="field"><label>Cut</label><input type="text" id="f_cut" placeholder="CC" oninput="regen()"></div>
+    <div class="field"><label>Version</label><input type="text" id="f_version" placeholder="V2" oninput="regen()"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="field">
+        <label>Format</label>
+        <select id="f_format" onchange="regen()">
+          <option>9x16</option><option>1x1</option><option>4x5</option><option>16x9</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Ext.</label>
+        <select id="f_ext" onchange="regen()">
+          <option>.mp4</option><option>.mov</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="rt">Schema</div>
+    <div class="schema-wrap">
+      <input type="text" class="schema-input" id="schema" value="{date}_{cid}_{product}_Video_{creator}_{type}_{cut}_{version}_{hook}_{format}" oninput="regen()">
+      <button class="btn sm" onclick="resetSchema()">Reset</button>
+    </div>
+    <div class="tags-row">
+      <span class="tag" onclick="insertVar('{date}')">{date}</span>
+      <span class="tag" onclick="insertVar('{cid}')">{cid}</span>
+      <span class="tag" onclick="insertVar('{product}')">{product}</span>
+      <span class="tag" onclick="insertVar('{creator}')">{creator}</span>
+      <span class="tag" onclick="insertVar('{type}')">{type}</span>
+      <span class="tag" onclick="insertVar('{cut}')">{cut}</span>
+      <span class="tag" onclick="insertVar('{version}')">{version}</span>
+      <span class="tag" onclick="insertVar('{hook}')">{hook}</span>
+      <span class="tag" onclick="insertVar('{format}')">{format}</span>
+    </div>
+
+    <div class="rt">Hook-Stil</div>
+    <div class="hook-tabs">
+      <button class="htab active" id="htab1" onclick="setTab(1)">Stil 1</button>
+      <button class="htab" id="htab2" onclick="setTab(2)">Stil 2</button>
+      <button class="htab" id="htab3" onclick="setTab(3)">Stil 3</button>
+    </div>
+    <div class="hook-cards" id="hookCards"></div>
+
+    <button class="btn primary" id="renameBtn" onclick="doRename()" disabled>Umbenennen</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_SCHEMA = '{date}_{cid}_{product}_Video_{creator}_{type}_{cut}_{version}_{hook}_{format}';
+const hookData = {
+  1: ['Erster Eindruck','Problem/Lösung','Social Proof'],
+  2: ['Neugier-Hook','Schock-Aussage','Frage-Hook'],
+  3: ['Testimonial','Transformation','Trend-Hook'],
+};
+let activeTab = 1, selectedHook = 1;
+let customHookNames = { 1:[...hookData[1]], 2:[...hookData[2]], 3:[...hookData[3]] };
+let files = [];
+
+const g = id => document.getElementById(id);
+
+function getDate() {
+  const n = new Date();
+  return String(n.getDate()).padStart(2,'0') + String(n.getMonth()+1).padStart(2,'0') + String(n.getFullYear()).slice(2);
+}
+function clean(s) { return (s||'').trim().replace(/\s+/g,''); }
+function getVars() {
+  return { date:getDate(), cid:clean(g('f_cid').value), product:clean(g('f_product').value), creator:clean(g('f_creator').value), type:g('f_type').value, cut:clean(g('f_cut').value), version:clean(g('f_version').value), format:g('f_format').value };
+}
+function buildName(hookNum) {
+  const vars = getVars();
+  let r = g('schema').value || DEFAULT_SCHEMA;
+  Object.entries(vars).forEach(([k,v]) => { r = r.replace(new RegExp('\\{'+k+'\\}','g'), v); });
+  r = r.replace(/\{hook\}/g,'H'+hookNum).replace(/[_\-]{2,}/g, s=>s[0]).replace(/^[_\-]|[_\-]$/g,'');
+  return r + g('f_ext').value;
+}
+function hookForIdx(i) { return (i % 3) + 1; }
+
+function regen() {
+  files.forEach((f,i) => { if (f.status !== 'done') f.newName = buildName(hookForIdx(i)); });
+  renderFiles();
+}
+
+// Drag & Drop
+const dz = g('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('over');
+  addFiles(Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('video/') || /\.(mp4|mov)$/i.test(f.name)));
+});
+function triggerPicker() { g('filePicker').click(); }
+function onPick(e) { addFiles(Array.from(e.target.files)); e.target.value=''; }
+
+function addFiles(newFiles) {
+  newFiles.forEach((f, i) => {
+    files.push({ path:f.path, name:f.name, newName:buildName(hookForIdx(files.length)), status:'pending', error:null });
+  });
+  renderFiles(); updateSummary(); updateBtn();
+}
+
+function removeFile(i) { files.splice(i,1); regen(); updateSummary(); updateBtn(); }
+function clearAll() { files=[]; renderFiles(); updateSummary(); updateBtn(); }
+
+function renderFiles() {
+  const list = g('fileList');
+  if (!files.length) { list.innerHTML=''; return; }
+  list.innerHTML = files.map((f,i) => `
+    <div class="file-item ${f.status}">
+      <span class="file-idx">${i+1}</span>
+      <div class="file-names">
+        <div class="file-old" title="${f.name}">${f.name}</div>
+        <div class="file-new" title="${f.newName}">${f.status==='error'?'⚠ '+f.error:f.newName}</div>
+      </div>
+      <span class="h-badge">H${hookForIdx(i)}</span>
+      ${f.status!=='done'?`<button class="file-del" onclick="removeFile(${i})">×</button>`:'<span style="width:18px"></span>'}
+    </div>`).join('');
+}
+
+function updateSummary() {
+  const s = g('summary'), t = g('summaryText');
+  if (!files.length) { s.style.display='none'; return; }
+  s.style.display='flex';
+  const done = files.filter(f=>f.status==='done').length;
+  const pending = files.filter(f=>f.status==='pending').length;
+  t.textContent = done > 0 ? `${done} umbenannt · ${pending} ausstehend` : `${files.length} Video${files.length>1?'s':''} bereit`;
+}
+
+function updateBtn() {
+  const p = files.filter(f=>f.status==='pending').length;
+  g('renameBtn').disabled = p===0;
+  g('renameBtn').textContent = p>0 ? `${p} Video${p>1?'s':''} umbenennen` : 'Umbenennen';
+}
+
+async function doRename() {
+  const pending = files.filter(f=>f.status==='pending');
+  if (!pending.length) return;
+  g('renameBtn').disabled=true; g('renameBtn').textContent='Läuft…';
+  let ok=0, err=0;
+  for (let i=0; i<files.length; i++) {
+    const f = files[i];
+    if (f.status !== 'pending') continue;
+    const dir = f.path.substring(0, f.path.lastIndexOf('/'));
+    const res = await window.api.renameFile(f.path, dir+'/'+f.newName);
+    if (res.success) { f.path=dir+'/'+f.newName; f.status='done'; ok++; }
+    else { f.status='error'; f.error=res.error; err++; }
+  }
+  renderFiles(); updateSummary(); updateBtn();
+  toast(err===0 ? `${ok} Video${ok>1?'s':''} erfolgreich umbenannt` : `${ok} OK · ${err} Fehler`);
+}
+
+// Hooks
+function setTab(t) {
+  activeTab=t;
+  [1,2,3].forEach(i=>g('htab'+i).classList.toggle('active',i===t));
+  renderCards();
+}
+function renderCards() {
+  g('hookCards').innerHTML='';
+  customHookNames[activeTab].forEach((name,idx) => {
+    const i=idx+1, div=document.createElement('div');
+    div.className='hook-card'+(selectedHook===i?' selected':'');
+    div.innerHTML=`<div class="hook-num">H${i}</div><input class="hook-name-input" value="${name}" onclick="event.stopPropagation();selectHook(${i});" oninput="customHookNames[${activeTab}][${idx}]=this.value;" placeholder="Hook-Name...">`;
+    div.addEventListener('click',()=>selectHook(i));
+    g('hookCards').appendChild(div);
+  });
+}
+function selectHook(i) { selectedHook=i; renderCards(); regen(); }
+
+function insertVar(v) {
+  const inp=g('schema'), s=inp.selectionStart, e=inp.selectionEnd;
+  inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);
+  inp.selectionStart=inp.selectionEnd=s+v.length;
+  inp.focus(); regen();
+}
+function resetSchema() { g('schema').value=DEFAULT_SCHEMA; regen(); }
+
+function toast(msg) {
+  const t=g('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+g('dateBig').textContent=getDate();
+g('dateSub').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+renderCards();
+</script>
+</body>
+</html>

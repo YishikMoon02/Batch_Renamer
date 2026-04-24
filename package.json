@@ -1,0 +1,12 @@
+{
+  "name": "batch-renamer",
+  "version": "1.0.0",
+  "description": "Video Batch Renamer",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^36.0.0"
+  }
+}
