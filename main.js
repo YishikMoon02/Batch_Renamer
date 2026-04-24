@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog } = require('electron')
 const path = require('path')
 const fs = require('fs')
 
@@ -17,9 +17,17 @@ function createWindow() {
     },
     title: 'Batch Renamer'
   })
-
   win.loadFile('index.html')
 }
+
+ipcMain.handle('open-files', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Videos', extensions: ['mp4', 'mov'] }]
+  })
+  if (result.canceled) return []
+  return result.filePaths
+})
 
 ipcMain.handle('rename-file', async (event, oldPath, newPath) => {
   try {
@@ -30,12 +38,12 @@ ipcMain.handle('rename-file', async (event, oldPath, newPath) => {
   }
 })
 
-ipcMain.handle('get-basename', async (event, filePath) => {
-  return path.basename(filePath)
-})
-
 ipcMain.handle('get-dirname', async (event, filePath) => {
   return path.dirname(filePath)
+})
+
+ipcMain.handle('get-basename', async (event, filePath) => {
+  return path.basename(filePath)
 })
 
 app.whenReady().then(() => {

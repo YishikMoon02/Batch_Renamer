@@ -2,12 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Batch Renamer</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #f5f4f0; --surface: #ffffff; --surface2: #eeecea; --surface3: #e6e4e0;
+  --bg: #f5f4f0; --surface: #fff; --surface2: #eeecea; --surface3: #e6e4e0;
   --border: rgba(0,0,0,0.09); --border-md: rgba(0,0,0,0.16); --border-strong: rgba(0,0,0,0.28);
   --text: #1c1c1a; --text-muted: #6a6a65; --text-faint: #9e9e99;
   --green-bg: #eaf3de; --green-text: #3b6d11; --green-dot: #639922;
@@ -27,7 +26,7 @@ body {
   flex-shrink: 0; display: flex; align-items: center;
   padding: 0 80px 0 1.5rem; gap: 10px;
 }
-.titlebar-title { font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: -0.01em; }
+.titlebar-title { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .mode-badge {
   font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px;
   background: var(--green-bg); color: var(--green-text);
@@ -35,25 +34,22 @@ body {
 }
 .mode-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--green-dot); display:block; }
 
-.layout { flex:1; display:grid; grid-template-columns:1fr 320px; overflow:hidden; }
-
+.layout { flex:1; display:grid; grid-template-columns:1fr 310px; overflow:hidden; }
 .left { overflow-y:auto; padding:0 12px 2rem 1.5rem; }
 .right { border-left:0.5px solid var(--border); overflow-y:auto; padding:0 1.25rem 2rem; background:var(--surface); }
 
 .dropzone {
   border:1.5px dashed var(--border-md); border-radius:var(--radius);
-  padding:2rem 1.5rem; text-align:center; cursor:pointer;
-  transition:border-color 0.15s, background 0.15s; margin-bottom:10px; margin-top:0;
+  padding:2.5rem 1.5rem; text-align:center; cursor:pointer;
+  transition:border-color 0.15s, background 0.15s; margin-bottom:10px;
 }
-.dropzone:hover, .dropzone.over { border-color:var(--blue-border); background:var(--blue-bg); }
-.dz-icon { font-size:28px; margin-bottom:8px; }
-.dz-text { font-size:13px; font-weight:500; color:var(--text-muted); margin-bottom:3px; }
+.dropzone:hover { border-color:var(--blue-border); background:var(--blue-bg); }
+.dropzone.over { border-color:var(--blue-border); background:var(--blue-bg); }
+.dz-icon { font-size:32px; margin-bottom:10px; }
+.dz-text { font-size:13px; font-weight:500; color:var(--text-muted); margin-bottom:4px; }
 .dz-sub { font-size:11px; color:var(--text-faint); }
 
-.summary {
-  display:none; align-items:center; justify-content:space-between;
-  margin-bottom:8px;
-}
+.summary { display:none; align-items:center; justify-content:space-between; margin-bottom:8px; }
 .summary-count { font-size:12px; color:var(--text-muted); }
 
 .file-list { display:flex; flex-direction:column; gap:5px; }
@@ -100,7 +96,6 @@ input[type="text"]::placeholder { color:var(--text-faint); }
 .hook-tabs { display:flex; gap:5px; margin-bottom:8px; }
 .htab { font-size:11px; padding:4px 11px; border-radius:20px; border:0.5px solid var(--border-md); background:transparent; color:var(--text-muted); cursor:pointer; font-family:inherit; transition:all 0.12s; }
 .htab.active { background:var(--surface3); border-color:var(--border-strong); color:var(--text); font-weight:500; }
-
 .hook-cards { display:flex; flex-direction:column; gap:5px; }
 .hook-card { background:var(--surface2); border:0.5px solid var(--border); border-radius:var(--radius-sm); padding:8px 10px; cursor:pointer; display:flex; align-items:center; gap:8px; }
 .hook-card:hover { border-color:var(--border-md); }
@@ -113,7 +108,7 @@ input[type="text"]::placeholder { color:var(--text-faint); }
 .btn { font-size:12px; padding:7px 14px; border-radius:var(--radius-sm); border:0.5px solid var(--border-md); background:var(--surface); color:var(--text); cursor:pointer; font-family:inherit; font-weight:500; transition:background 0.1s; white-space:nowrap; }
 .btn:hover { background:var(--surface3); border-color:var(--border-strong); }
 .btn:active { transform:scale(0.98); }
-.btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); width:100%; padding:10px; font-size:13px; margin-top:1.25rem; }
+.btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); width:100%; padding:10px; font-size:13px; margin-top:1rem; }
 .btn.primary:hover { background:#333; }
 .btn.primary:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
 .btn.sm { padding:5px 10px; font-size:11px; }
@@ -132,20 +127,16 @@ input[type="text"]::placeholder { color:var(--text-faint); }
 </div>
 
 <div class="layout">
-
   <div class="left">
-    <div class="dropzone" id="dropzone" onclick="triggerPicker()">
+    <div class="dropzone" id="dropzone" onclick="openFiles()">
       <div class="dz-icon">🎬</div>
-      <div class="dz-text">Videos hier reinziehen</div>
-      <div class="dz-sub">.mp4 · .mov — oder klicken zum Auswählen</div>
+      <div class="dz-text">Klicken zum Auswählen</div>
+      <div class="dz-sub">.mp4 · .mov — mehrere Dateien möglich</div>
     </div>
-    <input type="file" id="filePicker" multiple accept=".mp4,.mov,video/*" style="display:none" onchange="onPick(event)">
 
     <div class="summary" id="summary">
       <span class="summary-count" id="summaryText"></span>
-      <div style="display:flex;gap:6px;">
-        <button class="btn sm danger" onclick="clearAll()">Alle entfernen</button>
-      </div>
+      <button class="btn sm danger" onclick="clearAll()">Alle entfernen</button>
     </div>
 
     <div class="file-list" id="fileList"></div>
@@ -169,14 +160,12 @@ input[type="text"]::placeholder { color:var(--text-faint); }
     <div class="field"><label>Cut</label><input type="text" id="f_cut" placeholder="CC" oninput="regen()"></div>
     <div class="field"><label>Version</label><input type="text" id="f_version" placeholder="V2" oninput="regen()"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <div class="field">
-        <label>Format</label>
+      <div class="field"><label>Format</label>
         <select id="f_format" onchange="regen()">
           <option>9x16</option><option>1x1</option><option>4x5</option><option>16x9</option>
         </select>
       </div>
-      <div class="field">
-        <label>Ext.</label>
+      <div class="field"><label>Ext.</label>
         <select id="f_ext" onchange="regen()">
           <option>.mp4</option><option>.mov</option>
         </select>
@@ -221,7 +210,7 @@ const hookData = {
   2: ['Neugier-Hook','Schock-Aussage','Frage-Hook'],
   3: ['Testimonial','Transformation','Trend-Hook'],
 };
-let activeTab = 1, selectedHook = 1;
+let activeTab=1, selectedHook=1;
 let customHookNames = { 1:[...hookData[1]], 2:[...hookData[2]], 3:[...hookData[3]] };
 let files = [];
 
@@ -249,20 +238,12 @@ function regen() {
   renderFiles();
 }
 
-// Drag & Drop
-const dz = g('dropzone');
-dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
-dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-dz.addEventListener('drop', e => {
-  e.preventDefault(); dz.classList.remove('over');
-  addFiles(Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('video/') || /\.(mp4|mov)$/i.test(f.name)));
-});
-function triggerPicker() { g('filePicker').click(); }
-function onPick(e) { addFiles(Array.from(e.target.files)); e.target.value=''; }
-
-function addFiles(newFiles) {
-  newFiles.forEach((f, i) => {
-    files.push({ path:f.path, name:f.name, newName:buildName(hookForIdx(files.length)), status:'pending', error:null });
+async function openFiles() {
+  const paths = await window.api.openFiles();
+  if (!paths || !paths.length) return;
+  paths.forEach(filePath => {
+    const name = filePath.split('/').pop();
+    files.push({ path:filePath, name:name, newName:buildName(hookForIdx(files.length)), status:'pending', error:null });
   });
   renderFiles(); updateSummary(); updateBtn();
 }
@@ -286,38 +267,38 @@ function renderFiles() {
 }
 
 function updateSummary() {
-  const s = g('summary'), t = g('summaryText');
+  const s=g('summary'), t=g('summaryText');
   if (!files.length) { s.style.display='none'; return; }
   s.style.display='flex';
-  const done = files.filter(f=>f.status==='done').length;
-  const pending = files.filter(f=>f.status==='pending').length;
-  t.textContent = done > 0 ? `${done} umbenannt · ${pending} ausstehend` : `${files.length} Video${files.length>1?'s':''} bereit`;
+  const done=files.filter(f=>f.status==='done').length;
+  const pending=files.filter(f=>f.status==='pending').length;
+  t.textContent = done>0 ? `${done} umbenannt · ${pending} ausstehend` : `${files.length} Video${files.length>1?'s':''} bereit`;
 }
 
 function updateBtn() {
-  const p = files.filter(f=>f.status==='pending').length;
+  const p=files.filter(f=>f.status==='pending').length;
   g('renameBtn').disabled = p===0;
   g('renameBtn').textContent = p>0 ? `${p} Video${p>1?'s':''} umbenennen` : 'Umbenennen';
 }
 
 async function doRename() {
-  const pending = files.filter(f=>f.status==='pending');
+  const pending=files.filter(f=>f.status==='pending');
   if (!pending.length) return;
   g('renameBtn').disabled=true; g('renameBtn').textContent='Läuft…';
   let ok=0, err=0;
   for (let i=0; i<files.length; i++) {
-    const f = files[i];
-    if (f.status !== 'pending') continue;
-    const dir = f.path.substring(0, f.path.lastIndexOf('/'));
-    const res = await window.api.renameFile(f.path, dir+'/'+f.newName);
-    if (res.success) { f.path=dir+'/'+f.newName; f.status='done'; ok++; }
+    const f=files[i];
+    if (f.status!=='pending') continue;
+    const dir = await window.api.getDirname(f.path);
+    const newPath = dir+'/'+f.newName;
+    const res = await window.api.renameFile(f.path, newPath);
+    if (res.success) { f.path=newPath; f.status='done'; ok++; }
     else { f.status='error'; f.error=res.error; err++; }
   }
   renderFiles(); updateSummary(); updateBtn();
   toast(err===0 ? `${ok} Video${ok>1?'s':''} erfolgreich umbenannt` : `${ok} OK · ${err} Fehler`);
 }
 
-// Hooks
 function setTab(t) {
   activeTab=t;
   [1,2,3].forEach(i=>g('htab'+i).classList.toggle('active',i===t));
@@ -334,7 +315,6 @@ function renderCards() {
   });
 }
 function selectHook(i) { selectedHook=i; renderCards(); regen(); }
-
 function insertVar(v) {
   const inp=g('schema'), s=inp.selectionStart, e=inp.selectionEnd;
   inp.value=inp.value.slice(0,s)+v+inp.value.slice(e);
@@ -342,7 +322,6 @@ function insertVar(v) {
   inp.focus(); regen();
 }
 function resetSchema() { g('schema').value=DEFAULT_SCHEMA; regen(); }
-
 function toast(msg) {
   const t=g('toast'); t.textContent=msg; t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'),2200);
